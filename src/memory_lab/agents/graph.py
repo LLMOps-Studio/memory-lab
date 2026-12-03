@@ -7,6 +7,7 @@ from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
+from llmops_common.client.base import langchain_ollama_kwargs
 
 from memory_lab.memory.chroma_store import LongTermMemory
 
@@ -21,7 +22,13 @@ class AgentState(TypedDict):
 ollama_host = os.getenv("OLLAMA_HOST", "http://localhost:11435")
 model_name = os.getenv("OLLAMA_DEFAULT_MODEL", "phi3:latest")
 
-llm = ChatOllama(base_url=ollama_host, model=model_name, temperature=0.3)
+# langchain_ollama_kwargs() sends LLM_API_KEY when the lab runs behind llmops-gateway.
+llm = ChatOllama(
+    base_url=ollama_host,
+    model=model_name,
+    temperature=0.3,
+    **langchain_ollama_kwargs(),
+)
 ltm = LongTermMemory()
 
 
