@@ -30,13 +30,17 @@ class FeedbackDB:
 
     def log_feedback(
         self, session_id: str, user_msg: str, ai_response: str, rating: int
-    ):
-        """Logs a single user interaction and its explicit rating (1 for 👍, -1 for 👎)."""
+    ) -> str:
+        """Logs a single user interaction and its explicit rating (1 for 👍, -1 for 👎).
+
+        Returns the id of the new row.
+        """
+        feedback_id = str(uuid.uuid4())
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "INSERT INTO memory_feedback (id, session_id, user_message, ai_response, rating, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
                 (
-                    str(uuid.uuid4()),
+                    feedback_id,
                     session_id,
                     user_msg,
                     ai_response,
@@ -45,3 +49,4 @@ class FeedbackDB:
                 ),
             )
         print(f"[Feedback] Logged rating {rating} for session {session_id}")
+        return feedback_id
