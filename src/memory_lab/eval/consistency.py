@@ -17,13 +17,13 @@ from typing import Any
 import mlflow
 from langchain_core.messages import HumanMessage
 from llmops_common.logging.mlflow_logger import MLflowLogger
-from llmops_common.stats.proportions import (
-    format_proportion_with_ci,
-    wilson_score_interval,
-)
+from llmops_common.stats.proportions import WilsonScore
 from pydantic import BaseModel
 
 from memory_lab.agents.graph import build_memory_graph
+
+# Packaged with the module, so an installed lab (pip, container) has it.
+DEFAULT_SCENARIOS = Path(__file__).parent / "data" / "scenarios.json"
 
 
 class ConsistencyTurn(BaseModel):
@@ -75,11 +75,22 @@ def load_scenarios(path: Path) -> list[ConsistencyScenario]:
     return [ConsistencyScenario(**item) for item in raw]
 
 
-def run_scenario(graph: Any, scenario: ConsistencyScenario) -> list[TurnResult]:
+def run_scenario(
+    graph: Any,
+    scenario: ConsistencyScenario,
+    run_id: str = "",
+    model: str | None = None,
+) -> list[TurnResult]:
     """Runs one scenario's turns in order, on a single conversation thread,
     so later turns can only recall facts via the agent's own memory (short-
     or long-term) -- never via the caller re-stating them."""
-    config = {"configurable": {"thread_id": f"consistency_{scenario.name}"}}
+    # A new thread for each run: a second run must not see the first one.
+    thread_id = (
+        f"consistency_{scenario.name}_{run_id}"
+        if run_id
+        else f"consistency_{scenario.name}"
+    )
+    config = {"configurable": {"thread_id": thread_id}}
     results = []
 
     for index, turn in enumerate(scenario.turns):
@@ -87,6 +98,8 @@ def run_scenario(graph: Any, scenario: ConsistencyScenario) -> list[TurnResult]:
             "messages": [HumanMessage(content=turn.message)],
             "user_id": scenario.user_id,
         }
+        if model:
+            state["model"] = model
         outcome = graph.invoke(state, config=config)
         response = outcome["messages"][-1].content
 
@@ -112,7 +125,10 @@ def run_scenario(graph: Any, scenario: ConsistencyScenario) -> list[TurnResult]:
 
 
 def run_consistency_suite(
-    graph: Any, scenarios: Sequence[ConsistencyScenario]
+    graph: Any,
+    scenarios: Sequence[ConsistencyScenario],
+    run_id: str = "",
+    model: str | None = None,
 ) -> ConsistencyReport:
     """Runs every scenario and reports a Wilson-CI consistency rate over all
     recall turns combined.
@@ -122,7 +138,7 @@ def run_consistency_suite(
     """
     all_results: list[TurnResult] = []
     for scenario in scenarios:
-        all_results.extend(run_scenario(graph, scenario))
+        all_results.extend(run_scenario(graph, scenario, run_id, model))
 
     recall_results = [r for r in all_results if r.consistent is not None]
     total_recall_turns = len(recall_results)
@@ -132,7 +148,7 @@ def run_consistency_suite(
         )
     consistent_count = sum(1 for r in recall_results if r.consistent)
 
-    ci = wilson_score_interval(consistent_count, total_recall_turns)
+    ci = WilsonScore.interval(consistent_count, total_recall_turns)
 
     return ConsistencyReport(
         turn_results=all_results,
@@ -152,12 +168,7 @@ class ConsistencyRunner:
     def __init__(self, graph: Any | None = None, data_path: Path | None = None):
         self.graph = graph or build_memory_graph()
         if data_path is None:
-            self.data_path = (
-                Path(__file__).parent.parent.parent.parent
-                / "data"
-                / "consistency"
-                / "scenarios.json"
-            )
+            self.data_path = DEFAULT_SCENARIOS
         else:
             self.data_path = Path(data_path)
 
@@ -187,9 +198,7 @@ class ConsistencyRunner:
 
         print(
             "Multi-turn consistency: "
-            + format_proportion_with_ci(
-                report.consistent_count, report.total_recall_turns
-            )
+            + WilsonScore.format(report.consistent_count, report.total_recall_turns)
         )
         return report
 

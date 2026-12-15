@@ -14,7 +14,6 @@ dependencies = [
   "langchain-ollama>=0.3",
   "langgraph>=0.2,<0.3",
   "chromadb>=0.4.0",
-  "streamlit>=1.32.0",
   "mlflow>=2.10.0",
   "llmops-common"
 ]

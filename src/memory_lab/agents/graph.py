@@ -10,25 +10,46 @@ from langgraph.graph import END, StateGraph
 from llmops_common.client.auth import GatewayAuth
 
 from memory_lab.memory.chroma_store import LongTermMemory
+from memory_lab.memory.fact_filter import FactFilter
 
 
 # 1. Define State
-class AgentState(TypedDict):
+class AgentState(TypedDict, total=False):
     messages: Annotated[Sequence[BaseMessage], operator.add]
     user_id: str
+    # A model name of the gateway; default OLLAMA_DEFAULT_MODEL.
+    model: str
+    # Written by the node for the caller: the fact saved this turn (or
+    # None) and the facts recalled from long-term memory.
+    saved_fact: str | None
+    recalled_facts: list[str]
 
 
 # Initialize LLM & Memory
 ollama_host = os.getenv("OLLAMA_HOST", "http://localhost:11435")
 model_name = os.getenv("OLLAMA_DEFAULT_MODEL", "phi3:latest")
 
-# GatewayAuth sends LLM_API_KEY when the lab runs behind llmops-gateway.
-llm = ChatOllama(
-    base_url=ollama_host,
-    model=model_name,
-    temperature=0.3,
-    **GatewayAuth.langchain_ollama_kwargs(),
-)
+
+class ChatModels:
+    """One ChatOllama client for each model name, made on first use."""
+
+    def __init__(self) -> None:
+        self._clients: dict[str, ChatOllama] = {}
+
+    def get(self, name: str | None) -> ChatOllama:
+        name = name or model_name
+        if name not in self._clients:
+            # GatewayAuth sends LLM_API_KEY when the lab runs behind llmops-gateway.
+            self._clients[name] = ChatOllama(
+                base_url=ollama_host,
+                model=name,
+                temperature=0.3,
+                **GatewayAuth.langchain_ollama_kwargs(),
+            )
+        return self._clients[name]
+
+
+chat_models = ChatModels()
 ltm = LongTermMemory()
 
 
@@ -44,20 +65,11 @@ def process_message_node(state: AgentState):
     # Get the latest message from the user
     last_user_message = messages[-1].content if messages else ""
 
-    # --- MEMORY EXTRACTION (Simplified for Lab) ---
-    # In a production app, we would use a Tool or another LLM prompt to extract facts.
-    # Here, we use simple keyword heuristics to simulate fact saving.
-    lower_msg = last_user_message.lower()
-    trigger_words = [
-        "i like",
-        "i love",
-        "my name is",
-        "i live in",
-        "i am",
-        "my favorite",
-    ]
-    if any(trigger in lower_msg for trigger in trigger_words):
-        ltm.save_fact(user_id, last_user_message)
+    # --- MEMORY EXTRACTION ---
+    # Only statements about the user are saved; questions are not facts.
+    saved_fact = last_user_message if FactFilter.is_fact(last_user_message) else None
+    if saved_fact:
+        ltm.save_fact(user_id, saved_fact)
 
     # --- MEMORY RETRIEVAL ---
     # Fetch relevant facts from ChromaDB
@@ -73,9 +85,9 @@ def process_message_node(state: AgentState):
     )
 
     # Invoke LLM with System Prompt + Chat History (managed automatically by LangGraph)
-    response = llm.invoke([sys_msg] + messages)
+    response = chat_models.get(state.get("model")).invoke([sys_msg] + messages)
 
-    return {"messages": [response]}
+    return {"messages": [response], "saved_fact": saved_fact, "recalled_facts": facts}
 
 
 # 3. Build and Compile the Graph

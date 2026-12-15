@@ -1,4 +1,4 @@
-.PHONY: setup env format lint test clean run-ui
+.PHONY: setup env format lint test clean 
 
 ENV_NAME = memory-lab
 
@@ -29,7 +29,3 @@ clean:
 	rm -rf .pytest_cache .ruff_cache .mypy_cache
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type d -name "*.egg-info" -exec rm -rf {} +
-
-run-ui:
-	@echo "Starting Streamlit UI..."
-	micromamba run -n $(ENV_NAME) streamlit run src/memory_lab/app.py
