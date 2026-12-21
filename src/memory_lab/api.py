@@ -2,10 +2,10 @@ import os
 import uuid
 from pathlib import Path
 
+from evenbeam_sdk.observability.instrumentation import instrument_app
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.messages import HumanMessage
-from llmops_common.observability.instrumentation import instrument_app
 
 from memory_lab.agents.graph import build_memory_graph
 from memory_lab.eval.consistency import (
@@ -25,7 +25,7 @@ from memory_lab.models import (
 
 app = FastAPI(
     title="Memory Lab API",
-    description="LLMOps laboratory for testing context retention and conversational memory.",
+    description="Evenbeam laboratory for testing context retention and conversational memory.",
     version="0.1.0",
 )
 instrument_app(app)

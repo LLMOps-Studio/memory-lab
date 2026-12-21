@@ -3,11 +3,11 @@ import os
 from collections.abc import Sequence
 from typing import Annotated, TypedDict
 
+from evenbeam_sdk.client.auth import GatewayAuth
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
-from llmops_common.client.auth import GatewayAuth
 
 from memory_lab.memory.chroma_store import LongTermMemory
 from memory_lab.memory.fact_filter import FactFilter
@@ -39,7 +39,7 @@ class ChatModels:
     def get(self, name: str | None) -> ChatOllama:
         name = name or model_name
         if name not in self._clients:
-            # GatewayAuth sends LLM_API_KEY when the lab runs behind llmops-gateway.
+            # GatewayAuth sends LLM_API_KEY when the lab runs behind evenbeam-gateway.
             self._clients[name] = ChatOllama(
                 base_url=ollama_host,
                 model=name,

@@ -1,4 +1,15 @@
-# 🧪 Memory Lab
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evenbeam/evenbeam/main/docs/brand/evenbeam-logo-dark.svg">
+    <img alt="Evenbeam" src="https://raw.githubusercontent.com/evenbeam/evenbeam/main/docs/brand/evenbeam-logo.svg" height="72">
+  </picture>
+</p>
+
+# evenbeam-memory
+
+> Part of **[Evenbeam](https://github.com/evenbeam/evenbeam)**: open-source platform to build, evaluate and safely ship LLM agents.
+
+_Formerly memory-lab._
 
 ![Status](https://img.shields.io/badge/Status-Active-success)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
@@ -46,12 +57,12 @@ Use the **Memory Lab** tab's multi-turn chat to probe both — state a fact, cha
 ## Setup
 
 ```bash
-cd ../../LLMOpsPlatform/llmops-platform && docker compose up -d ollama chromadb
+cd ../evenbeam-platform && docker compose up -d ollama chromadb
 
-cd ../../MemoryLab/memory-lab
+cd ../evenbeam-memory
 python -m venv .venv && source .venv/bin/activate  # .venv\Scripts\activate on Windows
 pip install -e .
 uvicorn memory_lab.api:app --reload --port 8006
 ```
 
-Or via the full stack (`docker compose up --build` from `LLMOpsPlatform/llmops-platform`), and interact through the **Memory Lab** tab in the [Studio UI](../../LLMOpsUI), or as a `conversational_memory` node in a Studio DAG.
+Or via the full stack (`docker compose up --build` from `evenbeam-platform`), and interact through the **Memory Lab** tab in the [Studio UI](../evenbeam-ui), or as a `conversational_memory` node in a Studio DAG.
