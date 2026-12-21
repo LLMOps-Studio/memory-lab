@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Any
 
 import mlflow
+from evenbeam_sdk.logging.mlflow_logger import MLflowLogger
+from evenbeam_sdk.stats.proportions import WilsonScore
 from langchain_core.messages import HumanMessage
-from llmops_common.logging.mlflow_logger import MLflowLogger
-from llmops_common.stats.proportions import WilsonScore
 from pydantic import BaseModel
 
 from memory_lab.agents.graph import build_memory_graph

@@ -1,7 +1,8 @@
 [project]
-name = "memory-lab"
+name = "evenbeam-memory"
 version = "0.1.0"
-description = "LLMOps laboratory for testing and evaluating LLM memory strategies."
+description = "Evenbeam laboratory for testing and evaluating LLM memory strategies."
+license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
   { name = "Muhammet Ali Varlik", email = "iletisim.muhammetalivarlik@gmail.com" }
@@ -15,7 +16,7 @@ dependencies = [
   "langgraph>=0.2,<0.3",
   "chromadb>=0.4.0",
   "mlflow>=2.10.0",
-  "llmops-common"
+  "evenbeam-sdk"
 ]
 
 [project.optional-dependencies]
@@ -36,3 +37,5 @@ pythonpath = ["src"]
 
 [tool.hatch.metadata]
 allow-direct-references = true
+[tool.hatch.build.targets.wheel]
+packages = ["src/memory_lab"]
