@@ -66,3 +66,7 @@ uvicorn memory_lab.api:app --reload --port 8006
 ```
 
 Or via the full stack (`docker compose up --build` from `evenbeam-platform`), and interact through the **Memory Lab** tab in the [Studio UI](../evenbeam-ui), or as a `conversational_memory` node in a Studio DAG.
+
+## License
+
+Evenbeam is licensed under the Apache License 2.0. Versions released before 2026-12-21 were published under the MIT License. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

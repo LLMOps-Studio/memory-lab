@@ -2,6 +2,7 @@
 name = "evenbeam-memory"
 version = "0.1.0"
 description = "Evenbeam laboratory for testing and evaluating LLM memory strategies."
+license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [
   { name = "Muhammet Ali Varlik", email = "iletisim.muhammetalivarlik@gmail.com" }
