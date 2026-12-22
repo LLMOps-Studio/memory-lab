@@ -26,7 +26,7 @@ from memory_lab.models import (
 app = FastAPI(
     title="Memory Lab API",
     description="Evenbeam laboratory for testing context retention and conversational memory.",
-    version="0.1.0",
+    version="1.0.0",
 )
 instrument_app(app)
 

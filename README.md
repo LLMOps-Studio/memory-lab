@@ -11,61 +11,54 @@
 
 _Formerly LLMOps Studio._
 
-![Status](https://img.shields.io/badge/Status-Active-success)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![Stack](https://img.shields.io/badge/Stack-LangGraph_%7C_ChromaDB_%7C_Ollama-purple)
+**Tests if a model keeps and uses facts in a conversation: short-term memory of a session and long-term facts in ChromaDB.**
 
-> Standalone laboratory for testing short- and long-term conversational memory strategies.
+> This README uses ASD-STE100 Simplified Technical English.
 
-## Problem & Goal
-
-Local LLMs have a limited context window, and naive chat apps either forget everything between sessions or blow the context budget by replaying full history every turn. Memory Lab tests a two-tier memory architecture — LangGraph's built-in `MemorySaver` checkpointing for short-term (within-session) history, plus a ChromaDB-backed long-term store for facts extracted across the conversation — and lets you probe how well a given model actually uses retrieved facts versus ignoring them.
-
-## Architecture
+## How it works
 
 ```mermaid
-flowchart TD
-    Req["POST /chat<br/>{session_id, message, history}"] --> Graph["LangGraph StateGraph<br/>process_message_node"]
-    Graph --> STM["MemorySaver<br/>short-term / per-thread checkpoint"]
-    Graph --> Extract{"heuristic trigger?<br/>('my name is', 'i like', ...)"}
-    Extract -->|yes| Save["LongTermMemory.save_fact()"]
-    Save --> Chroma[("ChromaDB")]
-    Graph --> Retrieve["LongTermMemory.retrieve_relevant_facts()"]
-    Chroma --> Retrieve
-    Retrieve --> Prompt["SystemMessage +<br/>retrieved facts +<br/>conversation history"]
-    Prompt --> LLM["ChatOllama"]
-    LLM --> Response["response"]
+flowchart LR
+    Req["POST /chat"] --> Graph["LangGraph graph"]
+    Graph --> STM["MemorySaver<br/>history of the session"]
+    Graph --> Facts["long-term facts<br/>(ChromaDB)"]
+    Facts --> Prompt["system prompt + facts + history"]
+    STM --> Prompt
+    Prompt --> GW["evenbeam-gateway"]
 ```
 
-`session_id` maps to LangGraph's `thread_id`, so short-term memory persists across turns within a session for as long as the API process stays up. Long-term fact extraction currently uses simple keyword heuristics (`"my name is"`, `"i like"`, ...) rather than an LLM-based extractor — see Extension Points.
+`session_id` is the LangGraph thread. The short-term history stays while the API process runs. A keyword rule ("my name is", "i like", ...) finds facts and saves them; the lab does not use a model to find facts.
 
-## Concrete Metrics
+## API
 
-| Metric | Description |
+| Method and path | Function |
 |---|---|
-| Fact recall accuracy | % of previously-stated facts correctly surfaced in later, semantically-related turns |
-| Context window degradation | Response quality/consistency as conversation length grows past what fits in a single prompt |
+| `POST /chat` | One message of a session. The answer gives `saved_fact` and `recalled_facts`. |
+| `POST /feedback` | Rate one answer: `1` (correct) or `-1` (wrong). The ratings stay in a SQLite file. |
+| `POST /consistency` | Runs the scripted recall scenarios, each on a new thread. Gives the share of recall turns that name the stated fact, with its Wilson 95% interval. |
+| `GET /health` | Liveness. |
 
-Use the **Memory Lab** tab's multi-turn chat to probe both — state a fact, change topic, then ask something that requires recalling it.
+## In Evenbeam
 
-## Extension Points
+The Memory page of evenbeam-ui calls the lab through studio-core. The Workflow Studio nodes are `memory_chat` (`POST /chat`) and `memory_consistency` (`POST /consistency`).
 
-- **Fact extraction**: replace the keyword-heuristic trigger in `process_message_node` with an LLM-based extraction call for more reliable, less brittle fact capture.
-- **Long-term store**: `LongTermMemory` wraps ChromaDB directly — swappable for any vector store behind the same `save_fact` / `retrieve_relevant_facts` interface.
-- **LLM Provider**: `OLLAMA_HOST` / `OLLAMA_DEFAULT_MODEL` env vars, shared convention with the other labs.
-
-## Setup
+## Run alone
 
 ```bash
-cd ../evenbeam-platform && docker compose up -d ollama chromadb
-
-cd ../evenbeam-memory
-python -m venv .venv && source .venv/bin/activate  # .venv\Scripts\activate on Windows
-pip install -e .
+pip install -e ".[dev]"
+export OLLAMA_HOST=http://localhost:8080 LLM_API_KEY=<gateway key>
 uvicorn memory_lab.api:app --reload --port 8006
 ```
 
-Or via the full stack (`docker compose up --build` from `evenbeam-platform`), and interact through the **Memory Lab** tab in the [Studio UI](../evenbeam-ui), or as a `conversational_memory` node in a Studio DAG.
+All model calls go through [evenbeam-gateway](https://github.com/evenbeam/evenbeam-gateway). In the platform stack, the compose profile `lab-memory` starts the lab (`make up STACK="core ollama lab-memory"`). The API docs are at `http://localhost:8006/docs`.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+The tests use fakes for the model and the stores. They need no GPU and no model server.
 
 ## License
 
